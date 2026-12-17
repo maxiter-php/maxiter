@@ -51,6 +51,11 @@ class SecureRequestModel {
     }
 
     private static function getComparableHost($host) {
+        // IPs do not have subdomains
+        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP)) {
+            return $host;
+        }
+
         $parts = array_values(array_filter(explode('.', $host)));
         $partsCount = count($parts);
 
@@ -107,17 +112,64 @@ class SecureRequestModel {
         return isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
     }
 
-    public static function init() {
-        if (
-            self::hasTrustedExecutionContext() ||
-            self::isAjaxRequest() ||
-            self::isAllowedOrigin(self::getHeaderValue('HTTP_ORIGIN')) ||
-            self::isAllowedOrigin(self::getHeaderValue('HTTP_REFERER'))
-        ) {
+    private static function comesFromTrustedOrigin() {
+        // Browsers always inform Origin when another site sends a POST/AJAX, so it decides first
+        $origin = self::getHeaderValue('HTTP_ORIGIN');
+        if ($origin !== null) {
+            return self::isAllowedOrigin($origin) || CorsModel::isAllowedOrigin($origin);
+        }
+
+        $referer = self::getHeaderValue('HTTP_REFERER');
+        if ($referer !== null) {
+            return self::isAllowedOrigin($referer);
+        }
+
+        // Other sites can not send this header without informing the Origin
+        return self::isAjaxRequest();
+    }
+
+    // $_POST['controller'] comes from the client: constructors and magic methods are never valid
+    private static function isValidAction() {
+        if (!isset($_POST['controller']) || $_POST['controller'] === '') {
             return true;
         }
 
+        return is_string($_POST['controller']) && preg_match('/^(?!__)[A-Za-z_][A-Za-z0-9_]*$/D', $_POST['controller']) === 1;
+    }
+
+    /*
+    It protects against requests made by other sites (CSRF) and direct URL access.
+    It is NOT authentication: any HTTP client can send these headers.
+    Use AuthModel::verify() in every action that requires a logged user.
+    */
+    public static function init() {
+        if (self::hasTrustedExecutionContext()) {
+            return true;
+        }
+
+        if (self::comesFromTrustedOrigin() && self::isValidAction()) {
+            return true;
+        }
+
+        http_response_code(403);
         die('Denied.');
+    }
+
+    // Runs a classic controller: $_POST['controller'] picks a public method, main() is the default
+    public static function run($controller) {
+        // In API routes the router calls the method, in unit tests the test does
+        if (isset($GLOBALS['maxiter_secure_controller_context']) || defined('PHPUNIT_RUNNING')) {
+            return;
+        }
+
+        $action = !empty($_POST['controller']) ? $_POST['controller'] : 'main';
+
+        if (!self::isValidAction() || !is_callable(array($controller, $action)) || !method_exists($controller, $action)) {
+            ResponseModel::json(false, "404 not found", 404);
+            return;
+        }
+
+        $controller->{$action}();
     }
 
 }

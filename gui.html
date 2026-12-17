@@ -494,7 +494,7 @@
                             </div>
                             <div class="mb-3">
                                 <label for="iptMirrorImportDate" class="form-label">Date (optional)</label>
-                                <input type="text" class="form-control" id="iptMirrorImportDate" placeholder="YYYYMMDD or YYYYMMDD-HHMMSS">
+                                <input type="text" class="form-control" id="iptMirrorImportDate" placeholder="dd-mm-yyyy">
                             </div>
                             <button type="button" id="btnMirrorImport" class="btn w-100"
                                 style="background-color: #3b435b;color:white;">Import</button>
@@ -585,6 +585,16 @@
                 });
             }
 
+
+            // Shows why bash.php refused or failed to run a command
+            $(document).ajaxError(function (event, xhr) {
+                document.querySelectorAll(".preloader").forEach((item) => item.style.display = "none");
+                Swal.fire({
+                    title: "Oops!",
+                    text: xhr.responseText || "Could not reach bash.php.",
+                    icon: "error"
+                });
+            });
 
             let iptNewView = document.querySelector("#iptNewView");
             iptNewView.addEventListener('input', function (e) {

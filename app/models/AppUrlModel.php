@@ -10,24 +10,22 @@ class AppUrlModel
 
     public static function scheme()
     {
-        if (
-            isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
-            strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https'
-        ) {
-            return 'https';
-        }
-
-        if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && $_SERVER['HTTPS'] !== 'off') {
-            return 'https';
-        }
-
-        return 'http';
+        return maxiter_is_https() ? 'https' : 'http';
     }
 
     public static function host()
     {
-        if (isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST'] !== '') {
-            return $_SERVER['HTTP_HOST'];
+        $requestHost = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : '';
+
+        // The Host header is sent by the client. In production inform the valid
+        // domains in APP_HOST (comma separated), the first one is the default.
+        $allowedHosts = array_map('strtolower', maxiter_config_list('APP_HOST'));
+        if (count($allowedHosts) > 0) {
+            return in_array($requestHost, $allowedHosts, true) ? $requestHost : $allowedHosts[0];
+        }
+
+        if (preg_match('/^([a-z0-9._-]+|\[[a-f0-9:.]+\])(:\d{1,5})?$/D', $requestHost) === 1) {
+            return $requestHost;
         }
 
         return 'localhost';
@@ -44,7 +42,7 @@ class AppUrlModel
         if (
             $normalizedDocumentRoot !== '' &&
             $normalizedProjectRoot !== '' &&
-            strpos($normalizedProjectRoot, $normalizedDocumentRoot) === 0
+            self::isInsideDirectory($normalizedProjectRoot, $normalizedDocumentRoot)
         ) {
             $relativePath = substr($normalizedProjectRoot, strlen($normalizedDocumentRoot));
             $relativePath = trim($relativePath, '/');
@@ -103,7 +101,18 @@ class AppUrlModel
         $path = str_replace('\\', '/', $path);
         $path = preg_replace('#/+#', '/', $path);
 
-        return rtrim(strtolower($path), '/');
+        return rtrim($path, '/');
+    }
+
+    private static function isInsideDirectory($path, $directory)
+    {
+        // Only Windows ignores the case, in Linux it is part of the URL
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $path = strtolower($path);
+            $directory = strtolower($directory);
+        }
+
+        return strpos($path . '/', $directory . '/') === 0;
     }
 
 }

@@ -15,7 +15,7 @@ if (file_exists($autoloadPath)) {
     require_once $autoloadPath;
 }
 
-maxiter_start_session(maxiter_project_root());
+maxiter_boot_session(maxiter_project_root(), maxiter_bootstrap_url());
 
 require_once __DIR__ . '/models.php';
 require_once __DIR__ . '/runtime.php';

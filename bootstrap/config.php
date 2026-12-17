@@ -113,7 +113,7 @@ if (!function_exists('maxiter_normalize_dotenv_key')) {
         $key = trim((string) $key);
         $section = null;
         $normalizedKey = $key;
-        $databaseKeys = array('DB', 'DRIVER', 'PORT', 'HOST', 'USER', 'PASS', 'EXPORT_EXT', 'CUSTOM_EXPORT_CMD', 'CUSTOM_IMPORT_CMD');
+        $databaseKeys = array('DB', 'DRIVER', 'PORT', 'HOST', 'USER', 'PASS', 'EXPORT_EXT', 'CUSTOM_EXPORT_CMD', 'CUSTOM_IMPORT_CMD', 'PERSISTENT');
 
         if (strpos($key, '__') !== false) {
             $parts = explode('__', $key, 2);
@@ -123,7 +123,12 @@ if (!function_exists('maxiter_normalize_dotenv_key')) {
             $parts = explode('.', $key, 2);
             $section = strtolower(trim($parts[0]));
             $normalizedKey = strtoupper(trim($parts[1]));
-        } elseif (in_array($key, array('APP_NAME', 'APP_DESCRIPTION', 'BEARER_TOKEN', 'UPDATE_USER', 'UPDATE_REPO', 'UPDATE_BRANCH'))) {
+        } elseif (in_array($key, array(
+            'APP_NAME', 'APP_DESCRIPTION', 'APP_ENV', 'ENVIRONMENT', 'APP_HOST', 'BEARER_TOKEN', 'GUI_ALLOWED_IPS',
+            'API_SESSION', 'SESSION_NAME', 'SESSION_SAMESITE',
+            'CORS_ALLOWED_ORIGINS', 'CORS_ALLOWED_METHODS', 'CORS_ALLOWED_HEADERS', 'CORS_ALLOW_CREDENTIALS',
+            'UPDATE_USER', 'UPDATE_REPO', 'UPDATE_BRANCH'
+        ))) {
             $section = 'app';
         } elseif ($key === 'DEFAULT_TIMEZONE') {
             $section = 'timezone';
@@ -211,6 +216,56 @@ if (!function_exists('maxiter_get_env_value')) {
         }
 
         return $defaultValue;
+    }
+}
+
+if (!function_exists('maxiter_config')) {
+    // Reads an application setting (section [app] or a key without section)
+    function maxiter_config($key, $defaultValue = null)
+    {
+        return maxiter_get_env_value(maxiter_load_env_config(), 'app', $key, $defaultValue);
+    }
+}
+
+if (!function_exists('maxiter_config_list')) {
+    // Reads a comma separated setting as an array
+    function maxiter_config_list($key)
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) maxiter_config($key, ''))), 'strlen'));
+    }
+}
+
+if (!function_exists('maxiter_environments')) {
+    // Every environment informed in env.ini, .env or in the operating system
+    function maxiter_environments()
+    {
+        $environments = array();
+        $candidates = array(maxiter_config('ENVIRONMENT'), maxiter_config('APP_ENV'), getenv('ENVIRONMENT'), getenv('APP_ENV'));
+
+        foreach ($candidates as $candidate) {
+            $candidate = strtolower(trim((string) $candidate));
+            if ($candidate !== '') {
+                $environments[] = $candidate;
+            }
+        }
+
+        return $environments;
+    }
+}
+
+if (!function_exists('maxiter_is_production')) {
+    // Any value other than dev, development or local means production
+    function maxiter_is_production()
+    {
+        return count(array_diff(maxiter_environments(), array('dev', 'development', 'local'))) > 0;
+    }
+}
+
+if (!function_exists('maxiter_is_development')) {
+    // Must be declared: without ENVIRONMENT the error details stay hidden
+    function maxiter_is_development()
+    {
+        return count(maxiter_environments()) > 0 && !maxiter_is_production();
     }
 }
 

@@ -28,7 +28,8 @@ class EnvModel
 
     }
 
-    public static function env($key)
+    // Inform $default to receive another value when the key does not exist
+    public static function env($key, $default = "Invalid env name!")
     {
         if ($key === 'APP_BASE_URL') {
             return AppUrlModel::baseUrl();
@@ -38,12 +39,13 @@ class EnvModel
             return self::$env[$key];
         }
         foreach (self::$env as $section) {
-            if (array_key_exists($key, $section)) {
+            // Keys outside a section are strings, not arrays
+            if (is_array($section) && array_key_exists($key, $section)) {
                 return $section[$key];
             }
         }
 
-        return "Invalid env name!";
+        return $default;
     }
 
     public static function database($database)
@@ -71,6 +73,8 @@ class EnvModel
             "host" => self::$host,
             "user" => self::$user,
             "pass" => self::$pass,
+            "db" => isset(self::$env[$sectionName]['DB']) ? self::$env[$sectionName]['DB'] : $database,
+            "persistent" => isset(self::$env[$sectionName]['PERSISTENT']) ? self::$env[$sectionName]['PERSISTENT'] : "true",
         ));
 
     }

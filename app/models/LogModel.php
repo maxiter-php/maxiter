@@ -25,10 +25,22 @@ class LogModel
         $cleanLog = self::removeEmojis(mb_strtoupper($log));
 
         $query = "INSERT INTO log (description, created_at) VALUES (:log, :date)";
-        return DatabaseModel::connection(EnvModel::env("DB"))->execute($query, array(
-            ":log" => $cleanLog,
-            ":date" => $currentDateTime,
-        ));
+
+        // A log failure must never stop the action being logged
+        try {
+            $connection = DatabaseModel::tryConnection(EnvModel::env("DB"));
+            if ($connection !== null) {
+                return $connection->execute($query, array(
+                    ":log" => $cleanLog,
+                    ":date" => $currentDateTime,
+                ));
+            }
+        } catch (PDOException $e) {
+            error_log('[maxiter] LogModel: ' . $e->getMessage());
+        }
+
+        error_log('[maxiter] Log not saved in the database: ' . $cleanLog);
+        return false;
     }
 
 

@@ -8,47 +8,52 @@ This is usually a common way to do it but you could try any other ways to do it 
 class AuthModel
 {
 
-    private static $contextData;
+    // Call it after checking the password. Never set $_SESSION['logged'] by hand.
+    public static function login($userContext, $authorities = null)
+    {
+        maxiter_start_session(maxiter_project_root());
+
+        // A new id prevents an attacker from reusing a session created before the login
+        session_regenerate_id(true);
+
+        $_SESSION['logged'] = true;
+        $_SESSION['userContext'] = $userContext;
+        $_SESSION['authorities'] = $authorities;
+    }
+
+    public static function logout()
+    {
+        if (session_id() === '') {
+            return;
+        }
+
+        $_SESSION = array();
+
+        if (!headers_sent()) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+        }
+
+        session_destroy();
+    }
 
     public static function verify($redirectPage = null, $authority = null)
     {
         // Check if user exists
-        $isLogged = isset($_SESSION['logged']) && $_SESSION['logged'] === true;
-
-        if (!$isLogged) {
-            if ($redirectPage !== null) {
-                header("Location: " . AppUrlModel::url($redirectPage));
-                exit();
-            }
-            return false;
+        if (!self::isLogged()) {
+            return self::deny($redirectPage);
         }
 
         // Check if there's any authority
         if ($authority !== null) {
-            // $_SESSION["authorities"] must be an array
-            $userAuthorities = array();
-            if (isset($_SESSION["authorities"])) {
-                if (is_array($_SESSION["authorities"])) {
-                    $userAuthorities = array_map('strtolower', $_SESSION["authorities"]);
-                } else {
-                    // If it's a string
-                    $userAuthorities = array(strtolower($_SESSION["authorities"]));
-                }
-            }
-
-            // Normalize the entry 
-            $requiredAuthorities = is_array($authority) ? $authority : array($authority);
-            $requiredAuthorities = array_map('strtolower', $requiredAuthorities);
+            // $_SESSION["authorities"] can be an array or a string
+            $userAuthorities = isset($_SESSION["authorities"]) ? (array) $_SESSION["authorities"] : array();
+            $userAuthorities = array_map('strtolower', $userAuthorities);
+            $requiredAuthorities = array_map('strtolower', (array) $authority);
 
             // Check if exists any valid authority
-            $hasAuthority = count(array_intersect($requiredAuthorities, $userAuthorities)) > 0;
-
-            if (!$hasAuthority) {
-                if ($redirectPage !== null) {
-                    header("Location: " . AppUrlModel::url($redirectPage));
-                    exit();
-                }
-                return false;
+            if (count(array_intersect($requiredAuthorities, $userAuthorities)) === 0) {
+                return self::deny($redirectPage);
             }
         }
 
@@ -58,16 +63,26 @@ class AuthModel
 
     public static function getContext($contextData)
     {
-
-        if (isset($_SESSION['logged'])) {
-            self::$contextData = $contextData;
-
-            $userContext = $_SESSION['userContext'];
-
-            return $userContext[self::$contextData];
-
+        if (self::isLogged() && isset($_SESSION['userContext'][$contextData])) {
+            return $_SESSION['userContext'][$contextData];
         }
 
+        return null;
+    }
+
+    private static function isLogged()
+    {
+        return isset($_SESSION['logged']) && $_SESSION['logged'] === true;
+    }
+
+    private static function deny($redirectPage)
+    {
+        if ($redirectPage !== null) {
+            header("Location: " . AppUrlModel::url($redirectPage));
+            exit();
+        }
+
+        return false;
     }
 
 }

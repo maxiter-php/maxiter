@@ -1,17 +1,28 @@
 RewriteEngine ON
 
+# Delivers the Authorization header to PHP when it runs as CGI/FPM
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Internal files are never public. Keep it in sync with maxiter_is_protected_path() in bootstrap/helpers.php
+RewriteRule ^(?!api/)(.*/)?\.(?!well-known(/|$)) - [F,L]
+RewriteRule ^(bootstrap|routes|docker|bin|app/(models|middlewares)|src/(sessions|mirror|tables|temp|codeversion|versioning_backup|extra-models)|_non-prod-files|update_temp)/. - [F,L,NC]
+RewriteRule ^(tests|vendor)/.*\.(php|json|xml|lock|neon|ya?ml|dist)$ - [F,L,NC]
+RewriteRule ^(composer\.(json|lock)|phpunit\.xml|maxiter|maxiter_update\.zip|Dockerfile|docker-compose\.ya?ml|README\.md|release_notes\.txt|maxiter-specialist-prompt\.md)$ - [F,L,NC]
+RewriteRule ^(?!api/).*\.(ini|sql|log|bak|swp|sqlite3?)$ - [F,L,NC]
+
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-l
 
-RewriteRule ^(.+)$ index.php?url=$1 [QSA,L]
+RewriteRule ^(.+)$ index.php?url=$1 [B,QSA,L]
 
-# You can change this link for some forbidden page as your wish
-ErrorDocument 403 https://freefrontend.com/assets/img/403-forbidden-html-templates/2021-error-403.png
+# You can change this message or inform a local page, like /my-project/forbidden.html
+ErrorDocument 403 "Forbidden"
 
 Options -Indexes
 
-<FilesMatch "^(env\.ini|\.env|\.env-example|\.env\.example)$">
+<FilesMatch "^(env\.ini|\.env.*)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
@@ -20,3 +31,29 @@ Options -Indexes
     Order allow,deny
     Deny from all
 </Files>
+
+# Compression
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript text/javascript application/json image/svg+xml
+    </IfModule>
+</IfModule>
+
+# Images and fonts stay in the browser cache for 7 days.
+# CSS and JS are always revalidated (304 when unchanged), so a deploy is never served from an old cache.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/png "access plus 7 days"
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType image/gif "access plus 7 days"
+    ExpiresByType image/webp "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType image/x-icon "access plus 7 days"
+    ExpiresByType font/woff "access plus 7 days"
+    ExpiresByType font/woff2 "access plus 7 days"
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

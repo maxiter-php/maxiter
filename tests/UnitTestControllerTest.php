@@ -6,7 +6,9 @@ Feel free to try using PHP 8+ or PHP 5.3 legacy version below.
 @author Victor Béser
 */
 
-define('PHPUNIT_RUNNING', true);
+if (!defined('PHPUNIT_RUNNING')) {
+    define('PHPUNIT_RUNNING', true);
+}
 use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../app/controllers/UnitTestController.php';
 

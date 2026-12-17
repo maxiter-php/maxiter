@@ -1,5 +1,41 @@
 {
-  "files": {
-    "maxiter": "sha1-2DE0C843E338C574D55421F253DFB49482A968C4"
-  }
+    "files": {
+        ".htaccess": "sha256-259cc2eb875513e85b06cb21355b2a84067ebd47376f9f085784d27f0cb7182d",
+        "app/middlewares/BearerAuthorizationMiddleware.php": "sha256-35cf46f73eacf0ea2603837eb8c42a1a0cff03aa32a0601a434938e4f15be4cf",
+        "app/models/ApiModel.php": "sha256-44bbdb6848b264c01b0d751e0146017a79b2c4c9791c860bbf5abd3c86c22785",
+        "app/models/AppUrlModel.php": "sha256-f74ff0aa99b6bc30a354f8d97cf9c2e9eeedc44333c9b484d977c2bed1c99ec0",
+        "app/models/AuthModel.php": "sha256-66e6607b81db2c3b6b379823f58d5d7d28b95b6dd6e1ff56a62f55c8fc3103db",
+        "app/models/CorsModel.php": "sha256-28049e8d0c16b1d9ef616fda9046609ae81f8ef74e381a4ef285e7f4cbab26dd",
+        "app/models/DatabaseModel.php": "sha256-f06e5ad3c679b485d3187a45ab3d3125ecdaa4220a2e90cb925c232570ccb6c0",
+        "app/models/EnvModel.php": "sha256-552ba44251a819bf7b9ac63d5c20f3a2dd8b1812a0fb1c2cc0945adfa855992c",
+        "app/models/LoadModel.php": "sha256-4defe6de77f01514c8f3ac51ad88393c5cde00246f494b8ddc791af7895b865e",
+        "app/models/LogModel.php": "sha256-4728f696416635f113f6dd1613d61b54b5e7128c39e78cf2932a5bfb3c6af9df",
+        "app/models/PagesTitleModel.php": "sha256-ff40c14086d67e24e81594083e6c2d1edb5e0bc39c743adbab9caab5213afcc8",
+        "app/models/ResponseModel.php": "sha256-bfc3f5302219edd609f4738e4d1ab364ab54c4f79c39f61e0269dbb43acb0420",
+        "app/models/SecureRequestModel.php": "sha256-fe4cab0fee816ec8850da891ad70794e19d7f7da6eddd040e5cbd60bd2994a8a",
+        "app/models/TreatModel.php": "sha256-6ae34452b60fe023f6dbb7b20a8cfe8f5ff634bfd8f57b732c793573ad7c4860",
+        "bash.php": "sha256-4c09acb856a088930313368c1c61f26b0e18914ef5be426a1910fbc8c259d111",
+        "bin/maxiter": "sha256-9536dcfdb85c9ec1580e633cf5ab7edc1734893d6fae3c56b799e35db367a711",
+        "bootstrap/api.php": "sha256-50c63bdb8e3d8e6873cf0858c08923102371e14906f1640d1cacfd32b38256f1",
+        "bootstrap/app.php": "sha256-0f16b7ebb0eda385ecc6e006614b9b544c677ec9dcaeaf65625a86fa1fdaf34a",
+        "bootstrap/cli/maxiter.php": "sha256-b17c5d2789a10d007c521ce79bdb1391aebb0a971b85f5d121b3fdf404bc6d3f",
+        "bootstrap/config.php": "sha256-e05f6d10c007bb62fd3da564d784eaf26afcbcf16fdb0fa4dbfb6db878f79610",
+        "bootstrap/gui.php": "sha256-70280fcde749040090c2fb5642ead9c22d109b17f05c3cbec539bd7094e764c8",
+        "bootstrap/helpers.php": "sha256-35a2e8dd2ccb5e016abef9e1f1f39e55c24863bfa81fc0085bd06176eafa9a9d",
+        "bootstrap/models.php": "sha256-b24c0a40ec66523ae6b6d6b7fde3b1a4fd6011c65480be9420dce87b8f59191d",
+        "bootstrap/request.php": "sha256-63d9aa1f92e636e72bb07445c3f88b21ce031fafc338f9ba7823bbaac42e9985",
+        "bootstrap/runtime.php": "sha256-86c79bf4525b9b5484605eb864cdc11b1fc6a06196baab68ea6b05b64914d541",
+        "bootstrap/server/maxiter-live-reload-client.js": "sha256-f7a827715a42a60af487bef41f66df62ea3a5cf82bcd68e9aef0201ef5a32b61",
+        "bootstrap/server/router.php": "sha256-cfe1da001f8f30342761e209e17a35ffcd703d742f53287309722790677adab5",
+        "bootstrap/session.php": "sha256-884f9a5842b925461dbbd78fcc57b17e9b58f9d6751ef1041343fb864f004a5e",
+        "gui.html": "sha256-371fc87131eb969933ea5fc7c102e9e72adb9ea7f5e99e3364aaa8ab00099383",
+        "index.php": "sha256-f7ce48a09cf5db96d550b4362f233a6ad4ee874aa6863714d49a4345591f185f",
+        "maxiter": "sha256-92b32ef039b74ff88aff7d0e68dada507047cb29930b6f4db09ddeb0a56eec84",
+        "src/extra-models/SendEmailModel.php": "sha256-d7d33c68cec621292ecc6c6f34a7eeb77879c39b4d99d8c2698557e7f49c4337",
+        "src/extra-models/SendWhatsappModel.php": "sha256-5e93dee2b06b96757986f27ead2995bb831cecb6df044c09e205a0c5c49f5890",
+        "src/scripts/id-mask.js": "sha256-7d934f0eb31e0e105ccf71b92d7a6ec5eeb43ca2100b74850470b9ed26e8c31a",
+        "src/scripts/phone-mask.js": "sha256-816019acafacb9cb1bf205e0cb478c29e5c77c0b641b78f6f50e2a30bd1c62ec",
+        "src/tables/logs.sql": "sha256-895b28ef3ae3e748207c51c57a64b3372169e26fc9024a4fda1d1d43ae107e42",
+        "src/tables/users.sql": "sha256-917cbe8e08cb910df0daa824a02c2c22c59e86ec50fac0898aea66e0fa996766"
+    }
 }

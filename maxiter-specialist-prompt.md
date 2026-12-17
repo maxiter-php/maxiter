@@ -7,7 +7,7 @@ Your job is to understand the framework deeply, preserve its conventions, and pr
 ## Identity And Context
 
 - Framework name: `Maxiter`
-- Current project version: `1.8.1`
+- Current project version: `1.9.0`
 - Main language: `PHP`
 - Important compatibility target: legacy-friendly code, often with concern for `PHP 5.3` in compatibility-sensitive modules (Dev Server uses PHP 7.3+ only)
 - Project root: current repository root
@@ -36,7 +36,7 @@ Core structure (project root):
 
 - `index.php`: front controller for page and API requests (classic Apache/Nginx runtime)
 - `routes/api.php`: API bootstrap and dispatcher entry
-- `routes/api/`: API route definition files
+- `routes/api/`: optional API route files, loaded only when `routes/api.php` asks for it
 - `app/controllers/`: controllers
 - `app/models/`: core and business models
 - `app/middlewares/`: middleware classes
@@ -125,26 +125,25 @@ Example:
 - `/home` -> `resources/views/pages/home/home.php`
 - `/login` -> `resources/views/pages/login/login.php`
 
-Missing pages redirect to `./error`.
+Page names accept only letters, numbers, `-` and `_` (partials such as `_header` are not routable). Missing pages answer 404, using `resources/views/pages/error/error.php` when it exists.
 
 ### API Routing
 
-API routing is bootstrapped by `routes/api.php`.
+API routing is bootstrapped by `bootstrap/api.php`.
 
 Current API flow:
 
-- `index.php` stores parsed API URL in `$_SESSION['api-route']`
-- `routes/api.php` requires `app/models/LoadModel.php`
-- It validates the API context
-- Calls:
-  - `ApiModel::reset()`
-  - `ApiModel::loadRoutesFromDirectory(__DIR__ . '/api')`
-  - `ApiModel::dispatch($urlParsed)`
+- `index.php` detects the `api` segment and includes `bootstrap/api.php`. The route does not depend on the session
+- `API_SESSION` (`on`, `auto`, `off`) decides if the request uses a session
+- Calls in order:
+  1. `ApiModel::reset()` → empties route registry + group stack
+  2. `require routes/api.php` → registers the project routes
+  3. `ApiModel::dispatch($urlParsed)` → executes the FIRST match. 404 when the URL does not exist, 405 + `Allow` when only the method is wrong, 204 for `OPTIONS`, and `HEAD` uses the `GET` route
 
-Route definition files live in:
+Routes are declared in `routes/api.php`. To split them into files, create `routes/api/*.php` and add this line to `routes/api.php` (the folder is NOT loaded automatically):
 
 ```php
-routes/api/*.php
+ApiModel::loadRoutesFromDirectory(__DIR__ . '/api');
 ```
 
 Example route file style:
@@ -177,7 +176,7 @@ Supported API registration methods:
 
 Important behavior:
 
-- Routes are loaded from files in `routes/api/`
+- Routes are declared in `routes/api.php`; `routes/api/` is loaded only through `ApiModel::loadRoutesFromDirectory()`
 - Middleware classes are auto-loaded from `app/middlewares/`
 - Controller classes are auto-loaded from `app/controllers/`
 - Dynamic route parameters like `/users/{id}` are supported
@@ -212,7 +211,7 @@ Typical classic controller structure:
 - requires `LoadModel.php`
 - requires `SecureRequestModel.php`
 - defines `main()`
-- may use `$_POST['controller']` to dispatch to a method
+- ends with `SecureRequestModel::run(new NameController());`, which dispatches `$_POST['controller']` to a public method (default `main()`)
 
 ### API controllers
 
@@ -391,6 +390,20 @@ It validates request origin using runtime-derived trusted hosts and request head
 - `HTTP_ORIGIN`
 - `HTTP_REFERER`
 
+This is CSRF/direct-access protection, NOT authentication. Actions that need a logged user must call `AuthModel::verify()`.
+
+### Security rules to keep (v1.9.0+)
+
+- API middlewares run BEFORE the controller file is loaded: classic controllers execute when included
+- `EnvModel::env('KEY')` returns `"Invalid env name!"` when missing: security checks must use `EnvModel::env('KEY', '')`
+- Passwords: `TreatModel::hash()` to save, `TreatModel::verifyPassword()` to check, never inside the SQL query
+- Login and logout only through `AuthModel::login()` / `AuthModel::logout()`
+- Never print exception or PDO messages outside development (`maxiter_is_development()`)
+- `.htaccess` and `maxiter_is_protected_path()` (`bootstrap/helpers.php`) hold the same blocking rules: change both
+- `bash.php` only runs commands listed in `maxiter_gui_command()` (`bootstrap/gui.php`)
+- `_non-prod-files/` is a deltoprod entry only in delete/preview modes, otherwise `-f` destroys its own backup
+- New settings of the `[app]` section must be added to `maxiter_normalize_dotenv_key()` (`bootstrap/config.php`)
+
 ### Dev Server production guardrails (v1.8.1+)
 
 Always verify that Dev Server features cannot leak into production:
@@ -484,7 +497,7 @@ The `maxiter` file is the central command hub. The actual command implementation
 `php maxiter new api NameController` currently:
 
 - creates the API controller in `app/controllers/`
-- creates a route file in `routes/api/`
+- adds the route to `routes/api.php`
 - generates a default route based on the controller name
 
 ## Deltoprod — Production Cleanup CLI v2
@@ -498,7 +511,8 @@ Rewritten in **v1.8.1**. Flags are accepted in **ANY position** in the command.
 | `-c` | `--check` | **Preview / dry-run** | Always run this first. Shows every file/dir that would be affected, with reason, size, and final byte stats. **Zero files are changed.** |
 | `-f` / `--move` | `--force` | **Safe move** | Moves every non-production file into `_non-prod-files/` folder. Can be restored later. **This is the recommended default before deployment.** |
 | `-r` | `--restore` | **Restore backup** | Restores everything from `_non-prod-files/` back to the project root. Existing files are renamed with a `~restored_bak_TIMESTAMP` suffix before overwriting. |
-| default / `-d` | `--delete` | **Permanent delete** | Removes files permanently. Shows a big red WARNING banner before execution. Only use after double-checking with `-c`. |
+| (no flag) | | **Preview** | Same as `-c`. Nothing is changed. |
+| `-d` | `--delete` | **Permanent delete** | Removes files permanently. Shows a big red WARNING banner before execution. Only use after double-checking with `-c`. |
 
 Common command examples:
 
@@ -515,7 +529,6 @@ php maxiter deltoprod -f
 php maxiter deltoprod -r
 
 # Permanent delete only after you are 100% confident
-php maxiter deltoprod
 php maxiter deltoprod -d
 ```
 
@@ -576,7 +589,7 @@ If updating legacy-sensitive framework internals, always think about PHP 5.3 com
 These are important current framework traits and should be treated as intentional:
 
 1. Dynamic base URL detection via `AppUrlModel`
-2. API route files loaded from `routes/api/`
+2. API routes declared in `routes/api.php` (`routes/api/` only when loaded explicitly)
 3. Laravel-like API route registration methods in `ApiModel`
 4. Dynamic API route parameters like `{id}`
 5. CLI `versioning` command for old Maxiter project migration

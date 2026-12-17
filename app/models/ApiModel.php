@@ -92,16 +92,50 @@ class ApiModel {
                 continue;
             }
 
-            self::executeRoute($route, $routeParameters);
+            self::runRoute($route, $routeParameters);
             return;
         }
 
-        ResponseModel::json(false, "404 not found", 404);
+        $allowedMethods = self::allowedMethods($requestPath);
+
+        if (count($allowedMethods) === 0) {
+            ResponseModel::json(false, "404 not found", 404);
+            return;
+        }
+
+        if (!headers_sent()) {
+            header('Allow: ' . implode(', ', $allowedMethods));
+        }
+
+        if ($requestMethod === 'OPTIONS') {
+            // CORS preflight: the headers were already sent by CorsModel
+            ResponseModel::http(204);
+            return;
+        }
+
+        ResponseModel::json(false, "405 method not allowed", 405);
+    }
+
+    private static function allowedMethods($requestPath) {
+        $allowed = array();
+
+        foreach (self::$routes as $route) {
+            if (self::extractRouteParameters($route['url'], $requestPath) !== false) {
+                $allowed = array_merge($allowed, $route['methods']);
+            }
+        }
+
+        if (count($allowed) > 0) {
+            $allowed[] = 'OPTIONS';
+        }
+
+        return array_values(array_unique($allowed));
     }
 
     public static function route($string, $url, $controller, $function, $middleware = null) {
         if (self::normalizePath($string) !== self::normalizePath($url)) {
             ResponseModel::json(false, "404 not found", 404);
+            return;
         }
 
         $route = array(
@@ -114,7 +148,7 @@ class ApiModel {
             'middleware' => self::normalizeMiddleware($middleware),
         );
 
-        self::executeRoute($route);
+        self::runRoute($route);
     }
 
     private static function addRoute($methods, $url, $action, $middleware = null) {
@@ -128,34 +162,66 @@ class ApiModel {
         );
     }
 
+    // Any error inside the route becomes a JSON 500, without leaking details to the client
+    private static function runRoute($route, $routeParameters = array()) {
+        $bufferLevel = ob_get_level();
+
+        try {
+            self::executeRoute($route, $routeParameters);
+        } catch (Exception $error) {
+            self::handleRouteError($error, $bufferLevel);
+        } catch (Throwable $error) {
+            self::handleRouteError($error, $bufferLevel);
+        }
+    }
+
+    private static function handleRouteError($error, $bufferLevel) {
+        while (ob_get_level() > $bufferLevel) {
+            ob_end_clean();
+        }
+
+        error_log('[maxiter] ' . get_class($error) . ': ' . $error->getMessage() . ' in ' . $error->getFile() . ':' . $error->getLine());
+
+        ResponseModel::json(false, maxiter_is_development() ? $error->getMessage() : "Internal server error", 500);
+    }
+
     private static function executeRoute($route, $routeParameters = array()) {
         $controller = $route['action']['controller'];
         $function = $route['action']['function'];
 
         if (!$controller) {
             ResponseModel::json(false, "Route controller not defined", 500);
+            return;
         }
 
-        self::enterSecureControllerContext($controller, $function, $routeParameters);
-        self::loadClassFile(__DIR__ . '/../controllers/' . $controller . '.php');
-        self::leaveSecureControllerContext();
-
+        // Middlewares always run before the controller file is loaded, because
+        // classic controllers execute their action as soon as they are included
         foreach ($route['middleware'] as $middleware) {
             self::loadClassFile(__DIR__ . '/../middlewares/' . $middleware . '.php');
 
-            if (!class_exists($middleware) || !$middleware::handle()) {
+            if (!class_exists($middleware) || !call_user_func(array($middleware, 'handle'))) {
                 ResponseModel::json(false, "Unauthorized", 401);
+                return;
             }
         }
 
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+        }
+
+        self::loadController($controller, $function, $routeParameters);
+
         if (!class_exists($controller)) {
             ResponseModel::json(false, "Controller not found", 500);
+            return;
         }
 
         $controllerInstance = new $controller();
 
         if (!method_exists($controllerInstance, $function)) {
             ResponseModel::json(false, "404 not found", 404);
+            return;
         }
 
         ob_start();
@@ -187,6 +253,7 @@ class ApiModel {
                 $arguments[] = $parameter->getDefaultValue();
             } else {
                 ResponseModel::json(false, "Missing route parameter: " . $parameterName, 500);
+                return null;
             }
         }
 
@@ -247,7 +314,16 @@ class ApiModel {
     }
 
     private static function matchesMethod($routeMethods, $requestMethod) {
-        return in_array('ANY', $routeMethods, true) || in_array($requestMethod, $routeMethods, true);
+        if ($requestMethod === 'HEAD' && in_array('GET', $routeMethods, true)) {
+            return true;
+        }
+
+        // OPTIONS is the CORS preflight, so it only reaches the controller when declared explicitly
+        if ($requestMethod !== 'OPTIONS' && in_array('ANY', $routeMethods, true)) {
+            return true;
+        }
+
+        return in_array($requestMethod, $routeMethods, true);
     }
 
     private static function buildRoutePath($url) {
@@ -291,7 +367,7 @@ class ApiModel {
             return '([^\./]+)';
         }, $routePath);
 
-        $pattern = '#^' . $pattern . '$#';
+        $pattern = '#^' . $pattern . '$#D';
 
         if (!preg_match($pattern, $requestPath, $matches)) {
             return false;
@@ -300,7 +376,8 @@ class ApiModel {
         $parameters = array();
 
         foreach ($parameterNames as $index => $parameterName) {
-            $parameters[$parameterName] = isset($matches[$index + 1]) ? urldecode($matches[$index + 1]) : null;
+            // The request path is already decoded, decoding again would allow filters to be bypassed
+            $parameters[$parameterName] = isset($matches[$index + 1]) ? $matches[$index + 1] : null;
         }
 
         return $parameters;
@@ -332,6 +409,20 @@ class ApiModel {
     private static function loadClassFile($path) {
         if (file_exists($path)) {
             require_once $path;
+        }
+    }
+
+    private static function loadController($controller, $function, $routeParameters) {
+        // Classic controllers pick the method from $_POST['controller'], but here the route decides
+        $postedController = isset($_POST['controller']) ? $_POST['controller'] : null;
+        unset($_POST['controller']);
+
+        self::enterSecureControllerContext($controller, $function, $routeParameters);
+        self::loadClassFile(__DIR__ . '/../controllers/' . $controller . '.php');
+        self::leaveSecureControllerContext();
+
+        if ($postedController !== null) {
+            $_POST['controller'] = $postedController;
         }
     }
 

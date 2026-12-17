@@ -12,13 +12,12 @@ class LogoutController {
 
     public function main() {
         // Your code here
-        LogModel::log("logout user id: " . AuthModel::getContext('id'));
-        session_unset();
-        session_destroy();
+        $userId = AuthModel::getContext('id');
+        AuthModel::logout();
+        LogModel::log("logout user id: " . $userId);
         ResponseModel::json(true, "Logout!");
     }
 
 }
 
-$controller = new LogoutController();
-(isset($_POST['controller']) && !empty($_POST['controller'])) ? $controller->{$_POST['controller']}() : $controller->main();
+SecureRequestModel::run(new LogoutController());

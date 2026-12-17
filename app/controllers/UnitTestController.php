@@ -25,5 +25,4 @@ class UnitTestController {
 
 }
 
-$controller = new UnitTestController();
-(isset($_POST['controller']) && !empty($_POST['controller'])) ? $controller->{$_POST['controller']}() : $controller->main();
+SecureRequestModel::run(new UnitTestController());

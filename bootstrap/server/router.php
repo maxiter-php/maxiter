@@ -10,6 +10,8 @@ if ($requestPath === false || $requestPath === null) {
 }
 
 $requestPath = rawurldecode($requestPath);
+
+require_once $projectRoot . '/bootstrap/helpers.php';
 $filePath = $projectRoot . str_replace('/', DIRECTORY_SEPARATOR, $requestPath);
 
 $maxiterIsDevEnv = true;
@@ -79,12 +81,17 @@ if ($maxiterIsDevEnv && function_exists('getenv')) {
     }
 }
 
-$blockedFiles = array('/env.ini', '/.env', '/.env-example', '/.env.example');
-
-if (in_array(strtolower($requestPath), $blockedFiles, true)) {
-    http_response_code(403);
-    echo 'Forbidden';
-    return true;
+// Check the real file, because paths like /bootstrap/../env.ini point to another place
+if (is_file($filePath)) {
+    $blockedRealPath = realpath($filePath);
+    $blockedRealRoot = realpath($projectRoot) . DIRECTORY_SEPARATOR;
+    if ($blockedRealPath === false
+        || strpos($blockedRealPath, $blockedRealRoot) !== 0
+        || maxiter_is_protected_path(substr($blockedRealPath, strlen($blockedRealRoot)))) {
+        http_response_code(403);
+        echo 'Forbidden';
+        return true;
+    }
 }
 
 $lrClientFile = $projectRoot . '/bootstrap/server/maxiter-live-reload-client.js';

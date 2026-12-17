@@ -28,8 +28,7 @@ class MaxiterConfiguration
             "        // Your code here\n" .
             "    }\n\n" .
             "}\n\n" .
-            "\$controller = new " . ucfirst($fileName) . "();\n" .
-            "(isset(\$_POST['controller']) && !empty(\$_POST['controller'])) ? \$controller->{\$_POST['controller']}() : \$controller->main();\n";
+            "SecureRequestModel::run(new " . ucfirst($fileName) . "());\n";
 
         // Create the /app directory if it doesn't exist
         $this->createDirectory(MAXITER_PROJECT_ROOT . '/app');
@@ -46,11 +45,31 @@ class MaxiterConfiguration
         }
     }
 
+    // Include of a shared partial, or an empty string when the project does not have it
+    private function pagePartial($label, $names, $indent)
+    {
+        foreach ($names as $name) {
+            if (file_exists(MAXITER_PROJECT_ROOT . '/resources/views/pages/_' . $name . '/' . $name . '.php')) {
+                return $indent . "<!-- " . $label . " -->\n" .
+                    $indent . '<?php include __DIR__ . "/../_' . $name . '/' . $name . '.php"; ?>' . "\n" .
+                    $indent . "<!-- " . $label . " -->\n\n";
+            }
+        }
+
+        return '';
+    }
+
     public function generatePage($fileName, $baseContent = null)
     {
         $path = MAXITER_PROJECT_ROOT . '/resources/views/pages/' . $fileName . '/' . $fileName . ".php";
         $cssPath = MAXITER_PROJECT_ROOT . '/resources/views/pages/' . $fileName . '/css/' . $fileName . '.css';
         $jsPath = MAXITER_PROJECT_ROOT . '/resources/views/pages/' . $fileName . '/js/' . $fileName . '.js';
+
+        // The CSS, JS and content of an existing page are never replaced
+        if (file_exists($path)) {
+            echo "This page already exists. Nothing was changed.\n";
+            return;
+        }
 
         // Content to be written to the PHP file
         if ($baseContent == null) {
@@ -65,20 +84,14 @@ class MaxiterConfiguration
                 '<?php include __DIR__ . "/../_header/header.php"; ?>' . "\n" .
                 "<!-- Page Title -->\n" .
                 '<?php PagesTitleModel::title("Maxiter - ' . ucfirst($fileName) . '"); ?>' . "\n" .
-                '<link rel="stylesheet" href="<?php echo EnvModel::env("APP_BASE_URL") ?>/resources/views/pages/' . $fileName . '/css/' . $fileName . '.css">' . "\n" .
+                '<link rel="stylesheet" href="<?php echo EnvModel::env("APP_BASE_URL") ?>resources/views/pages/' . $fileName . '/css/' . $fileName . '.css">' . "\n" .
                 "<!--**********************************\n" .
                 "        Main wrapper start\n" .
                 "***********************************-->\n" .
                 '<div id="main-wrapper">' . "\n" .
                 "\n" .
-                "    <!-- NAVBAR -->\n" .
-                '    <?php include __DIR__ . "/../_navbar/navbar.php"; ?>' . "\n" .
-                "    <!-- NAVBAR -->\n" .
-                "\n" .
-                "    <!-- SIDEBAR -->\n" .
-                '    <?php include __DIR__ . "/../_sidenav/sidenav.php"; ?>' . "\n" .
-                "    <!-- SIDEBAR -->\n" .
-                "\n" .
+                $this->pagePartial('NAVBAR', array('navbar'), '    ') .
+                $this->pagePartial('SIDEBAR', array('sidenav', 'sidebar'), '    ') .
                 "    <!--**********************************\n" .
                 "            Content body start\n" .
                 "        ***********************************-->\n" .
@@ -86,10 +99,7 @@ class MaxiterConfiguration
                 "        <!-- row -->\n" .
                 "        <div class=\"container-fluid\">" . "\n" .
                 "\n" .
-                "            <!-- CARDS -->\n" .
-                '            <?php include __DIR__ . "/../_cards/cards.php"; ?>' . "\n" .
-                "            <!-- CARDS -->\n" .
-                "\n" .
+                $this->pagePartial('CARDS', array('cards'), '            ') .
                 "            <div class=\"row\">" . "\n" .
                 "                <div class=\"col-xl-12 col-lg-8 col-md-8\">" . "\n" .
                 "                    <div class=\"card\">" . "\n" .
@@ -374,7 +384,7 @@ class MaxiterConfiguration
             "        \$currentDateTime = new DateTime();\n" .
             "        \$formattedDateTime = \$currentDateTime->format('Y-m-d H:i:s');\n\n" .
             "        self::\$log = mb_strtoupper(\$log);\n\n" .
-            "        \$query = \"INSERT INTO logs (log, created_at) VALUES (:log, :date)\";\n" .
+            "        \$query = \"INSERT INTO log (description, created_at) VALUES (:log, :date)\";\n" .
             "        \$result = DatabaseModel::connection(\"$database\")->execute(\$query, [\n" .
             "            \":log\" => self::\$log,\n" .
             "            \":date\" => \$formattedDateTime,\n" .
@@ -405,44 +415,49 @@ class MaxiterConfiguration
         switch ($table) {
 
             case 'users':
-                $content = "-- Create the users table\n" .
-                    "CREATE TABLE users (\n" .
-                    "    id INT AUTO_INCREMENT PRIMARY KEY,\n" .
-                    "    username VARCHAR(50) NOT NULL UNIQUE,\n" .
-                    "    password VARCHAR(255) NOT NULL,\n" .
-                    "    email VARCHAR(100) NOT NULL UNIQUE,\n" .
-                    "    first_name VARCHAR(50),\n" .
-                    "    last_name VARCHAR(50),\n" .
-                    "    phone_number VARCHAR(15),\n" .
-                    "    address VARCHAR(255),\n" .
-                    "    city VARCHAR(50),\n" .
-                    "    state VARCHAR(50),\n" .
-                    "    zip_code VARCHAR(10),\n" .
-                    "    country VARCHAR(50),\n" .
-                    "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n" .
-                    "    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP\n" .
-                    ");\n\n" .
-                    "-- Insert data into the users table\n" .
-                    "INSERT INTO users (username, password, email, first_name, last_name, phone_number, address, city, state, zip_code, country) VALUES\n" .
-                    "('johndoe', MD5('password123'), 'johndoe@example.com', 'John', 'Doe', '1234567890', '123 Main St', 'Anytown', 'Anystate', '12345', 'USA'),\n" .
-                    "('janedoe', MD5('mypassword'), 'janedoe@example.com', 'Jane', 'Doe', '0987654321', '456 Elm St', 'Othertown', 'Otherstate', '54321', 'USA'),\n" .
-                    "('alice', MD5('alicepassword'), 'alice@example.com', 'Alice', 'Smith', '1112223333', '789 Maple Ave', 'Sometown', 'Somestate', '67890', 'USA'),\n" .
-                    "('bob', MD5('bobpassword'), 'bob@example.com', 'Bob', 'Johnson', '4445556666', '321 Oak St', 'Differenttown', 'Differentstate', '09876', 'USA');";
+                $content = '-- Create the users table (used by the example in app/controllers/UsersController.php)' . "\n" .
+                    'CREATE TABLE users (' . "\n" .
+                    '    id INT AUTO_INCREMENT PRIMARY KEY,' . "\n" .
+                    '    username VARCHAR(50) NOT NULL UNIQUE,' . "\n" .
+                    '    password VARCHAR(255) NOT NULL,' . "\n" .
+                    '    email VARCHAR(100) NOT NULL UNIQUE,' . "\n" .
+                    '    cpf VARCHAR(11) UNIQUE,' . "\n" .
+                    '    role VARCHAR(50) NOT NULL DEFAULT \'user\',' . "\n" .
+                    '    first_name VARCHAR(50),' . "\n" .
+                    '    last_name VARCHAR(50),' . "\n" .
+                    '    phone_number VARCHAR(15),' . "\n" .
+                    '    address VARCHAR(255),' . "\n" .
+                    '    city VARCHAR(50),' . "\n" .
+                    '    state VARCHAR(50),' . "\n" .
+                    '    zip_code VARCHAR(10),' . "\n" .
+                    '    country VARCHAR(50),' . "\n" .
+                    '    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,' . "\n" .
+                    '    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP' . "\n" .
+                    ');' . "\n" .
+                    '' . "\n" .
+                    '-- Example users for development only: johndoe/password123, janedoe/mypassword, alice/alicepassword, bob/bobpassword' . "\n" .
+                    '-- Passwords are created with TreatModel::hash()' . "\n" .
+                    'INSERT INTO users (username, password, email, first_name, last_name, phone_number, address, city, state, zip_code, country, cpf, role) VALUES' . "\n" .
+                    '(\'johndoe\', \'$2y$10$JaEu5kd0YJPw/RtvB1hgu.7tY5BUzEy9kOCTnz62frk3UqBMHmm..\', \'johndoe@example.com\', \'John\', \'Doe\', \'1234567890\', \'123 Main St\', \'Anytown\', \'Anystate\', \'12345\', \'USA\', \'11111111111\', \'admin\'),' . "\n" .
+                    '(\'janedoe\', \'$2y$10$jguWcEOaWUf1DX2VkYdw8eJtgXJk95GyyuwX4JuIVxRLBxpfceFby\', \'janedoe@example.com\', \'Jane\', \'Doe\', \'0987654321\', \'456 Elm St\', \'Othertown\', \'Otherstate\', \'54321\', \'USA\', \'22222222222\', \'user\'),' . "\n" .
+                    '(\'alice\', \'$2y$10$A4NVzJ79SBE3851ORKwYXuXAHd9vyroKaop9bbcLQ0iMLpXjgpjym\', \'alice@example.com\', \'Alice\', \'Smith\', \'1112223333\', \'789 Maple Ave\', \'Sometown\', \'Somestate\', \'67890\', \'USA\', \'33333333333\', \'user\'),' . "\n" .
+                    '(\'bob\', \'$2y$10$QS/ZAIuMW43qYXbrDaEF4e8s3Z9LBcY6rRg13ezpuDBsXPdq457Cm\', \'bob@example.com\', \'Bob\', \'Johnson\', \'4445556666\', \'321 Oak St\', \'Differenttown\', \'Differentstate\', \'09876\', \'USA\', \'44444444444\', \'user\');';
                 break;
 
             case 'logs':
-                $content = "-- Create the logs table\n" .
-                    "CREATE TABLE logs (\n" .
-                    "    id INT AUTO_INCREMENT PRIMARY KEY,\n" .
-                    "    log TEXT NOT NULL,\n" .
-                    "    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n" .
-                    ");\n\n" .
-                    "-- Insert data into the logs table\n" .
-                    "INSERT INTO logs (log) VALUES\n" .
-                    "('User johndoe logged in successfully'),\n" .
-                    "('User janedoe attempted to access restricted area'),\n" .
-                    "('User alice updated profile information'),\n" .
-                    "('User bob logged out');";
+                $content = '-- Create the log table (used by app/models/LogModel.php)' . "\n" .
+                    'CREATE TABLE log (' . "\n" .
+                    '    id INT AUTO_INCREMENT PRIMARY KEY,' . "\n" .
+                    '    description TEXT NOT NULL,' . "\n" .
+                    '    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP' . "\n" .
+                    ');' . "\n" .
+                    '' . "\n" .
+                    '-- Insert data into the log table' . "\n" .
+                    'INSERT INTO log (description) VALUES' . "\n" .
+                    '(\'User johndoe logged in successfully\'),' . "\n" .
+                    '(\'User janedoe attempted to access restricted area\'),' . "\n" .
+                    '(\'User alice updated profile information\'),' . "\n" .
+                    '(\'User bob logged out\');';
                 break;
 
 
@@ -633,6 +648,12 @@ class MaxiterConfiguration
         $viewsFolder = MAXITER_PROJECT_ROOT . "\\resources\\views";  // Destination folder
         $templateFolder = MAXITER_PROJECT_ROOT . "\\src\\template\\$templateFolder";  // Template source folder
         $indexFile = $templateFolder . "\\index.html";
+
+        // Nothing can be erased when the informed template does not exist
+        if (trim($templateFolder) === '' || !is_dir($templateFolder)) {
+            echo "\nTemplate not found: " . $templateFolder . "\nNothing was changed.\n";
+            return;
+        }
 
         // Remove the views folder if it exists
         echo "Removing views folder...\n";
@@ -1398,7 +1419,9 @@ class MaxiterConfiguration
             "// require __DIR__ . '/../models/LoadModel.php';\n\n" .
             "class " . ucfirst($fileName) . " {\n\n" .
             "    public static function handle() {\n" .
-            "        // Your code here\n" .
+            "        // Your code here\n\n" .
+            "        // Return true to continue or false to answer 401 Unauthorized\n" .
+            "        return false;\n" .
             "    }\n\n" .
             "}";
 
@@ -1431,7 +1454,7 @@ class MaxiterConfiguration
             "\n" .
             "@author Victor Béser\n" .
             "*/\n" .
-            "define('PHPUNIT_RUNNING', true);\n" .
+            "if (!defined('PHPUNIT_RUNNING')) {\n    define('PHPUNIT_RUNNING', true);\n}\n" .
             "use PHPUnit\Framework\TestCase;\n" .
             "require_once __DIR__ . '/../app/controllers/" . $fileName . ".php';\n\n" .
             "class " . ucfirst($fileName . "Test") . " extends TestCase {\n\n" .
@@ -1490,6 +1513,19 @@ class MaxiterConfiguration
         file_put_contents($gitignorePath, implode(PHP_EOL, $merged) . PHP_EOL);
 
         echo "Generated .gitignore-example with non-prod files\n";
+
+        // This command does not remove anything, so warn about what is still in the project
+        if (file_exists(MAXITER_PROJECT_ROOT . '/bash.php') || file_exists(MAXITER_PROJECT_ROOT . '/gui.html')) {
+            echo "\nWARNING: bash.php and gui.html are still in the project.\n";
+            echo "Remove them before the deploy:\n";
+            echo "  php maxiter deltoprod -c   Preview\n";
+            echo "  php maxiter deltoprod -f   Move to _non-prod-files (undo with -r)\n";
+        }
+
+        echo "\nProduction checklist:\n";
+        echo "- ENVIRONMENT=\"production\" in env.ini/.env" . (maxiter_is_production() ? " (ok)" : " (missing)") . "\n";
+        echo "- APP_HOST with the domains of the project" . (count(maxiter_config_list('APP_HOST')) > 0 ? " (ok)" : " (missing)") . "\n";
+        echo "- OPcache enabled in the php.ini of the server\n";
     }
 
     public function configProdEnvDel($mode = 'delete')
@@ -1551,8 +1587,14 @@ class MaxiterConfiguration
             array('type' => 'dir',  'path' => '.idea', 'reason' => 'IDE config (dev only)'),
             array('type' => 'file', 'path' => 'bootstrap/server/.maxiter_dev_server', 'reason' => 'Dev server flag (dev only)'),
             array('type' => 'file', 'path' => 'bootstrap/server/.maxiter_dev_server', 'reason' => 'Dev server flag (dev only)'),
-            array('type' => 'dir',  'path' => '_non-prod-files', 'reason' => 'Previous non-prod backup folder'),
+            array('type' => 'dir',  'path' => 'src/template', 'reason' => 'Scaffolding templates (dev only)'),
         );
+
+        // The backup folder is only removed in delete mode. In move/restore mode it is the
+        // destination/source of the operation, so it can never be one of the processed entries.
+        if ($deleteMode || $checkOnly) {
+            $files[] = array('type' => 'dir', 'path' => '_non-prod-files', 'reason' => 'Previous non-prod backup folder (delete mode only)');
+        }
 
         $envFiles = array(
             'env.ini', '.env', '.env.example', '.env-example', '.env.local', '.env.production',
@@ -1569,7 +1611,8 @@ class MaxiterConfiguration
             $files[] = array('type' => 'file', 'path' => $l, 'reason' => 'Log file');
         }
 
-        $maxiterDevRoot = rtrim(str_replace('\\', '/', $baseDir), '/');
+        // When restoring, files found by pattern (*.log, *.bak...) are inside the backup folder
+        $maxiterDevRoot = rtrim(str_replace('\\', '/', $restoreMode ? $targetDir : $baseDir), '/');
         $globPatterns = array(
             '_test_*.php', 'test_*.php', '*_test.php',
             '*.log', '*.tmp', '*.bak', '*.swp', '*.swo', '*~',
@@ -1647,6 +1690,11 @@ class MaxiterConfiguration
             if (!$checkOnly) { @mkdir($targetDir, 0755, true); }
             echo ($checkOnly ? "{$colorYellow}[PREVIEW]{$colorReset} " : "") . "Created directory: _non-prod-files\n";
         }
+        $targetGuard = $targetDir . '/.htaccess';
+        if ($moveMode && !file_exists($targetGuard)) {
+            // The backup may contain env files, so it must not be reachable by the browser
+            @file_put_contents($targetGuard, "RewriteEngine On\nRewriteRule .* - [F,L]\n");
+        }
 
         $rmDir = function ($dirPath) use (&$stats, $colorRed, $colorDim, $colorReset, $deleteMode, $moveMode, $restoreMode, $checkOnly) {
             if (!is_dir($dirPath)) return;
@@ -1703,19 +1751,30 @@ class MaxiterConfiguration
                 new RecursiveDirectoryIterator($src, RecursiveDirectoryIterator::SKIP_DOTS),
                 RecursiveIteratorIterator::SELF_FIRST
             );
+            $complete = true;
             foreach ($iterator as $item) {
                 $subPath = $iterator->getSubPathName();
                 $target = $dst . '/' . $subPath;
                 if ($item->isDir()) {
-                    if (!is_dir($target)) @mkdir($target, 0755, true);
+                    if (!is_dir($target) && !@mkdir($target, 0755, true)) $complete = false;
                 } else {
                     $sz = @filesize($item->getPathname());
                     if (@copy($item->getPathname(), $target)) {
                         if ($sz > 0) $stats['bytes_freed'] += $sz;
+                    } else {
+                        $complete = false;
                     }
                 }
             }
-            return true;
+            return $complete;
+        };
+
+        // The source folder is only deleted when every file was copied
+        $moveDir = function ($src, $dst) use ($copyDir, $rmDir) {
+            if (@rename($src, $dst)) return true;
+            if (!$copyDir($src, $dst)) return false;
+            $rmDir($src);
+            return !is_dir($src);
         };
 
         $deleteDirContents = function ($dirPath) use ($rmDir) {
@@ -1751,10 +1810,6 @@ class MaxiterConfiguration
                 continue;
             }
 
-            if (strpos(basename($relPath), '_non-prod-files') !== false && !$restoreMode && !$deleteMode && !$moveMode && !$checkOnly) {
-                $stats['skipped']++;
-                continue;
-            }
 
             $sizeHuman = '';
             if ($type === 'dir') {
@@ -1808,9 +1863,11 @@ class MaxiterConfiguration
                     }
                 }
                 if ($type === 'dir') {
-                    $copyDir($src, $dest);
-                    $deleteDirContents($src);
-                    if (is_dir($src)) @rmdir($src);
+                    if (!$moveDir($src, $dest)) {
+                        $stats['skipped']++;
+                        echo " {$colorYellow}[SKIP_FAIL]{$colorReset} {$relPath} {$sizeHuman}\n";
+                        continue;
+                    }
                     $stats['processed_dirs']++;
                     echo " {$colorGreen}[MOVE_DIR]{$colorReset} {$relPath} -> _non-prod-files/ {$sizeHuman}\n";
                 } else {
@@ -1835,9 +1892,12 @@ class MaxiterConfiguration
                     }
                 }
                 if ($type === 'dir') {
-                    $copyDir($src, $dest);
-                    $deleteDirContents($src);
-                    if (is_dir($src)) @rmdir($src);
+                    if (!is_dir(dirname($dest))) @mkdir(dirname($dest), 0755, true);
+                    if (!$moveDir($src, $dest)) {
+                        $stats['skipped']++;
+                        echo " {$colorYellow}[SKIP_FAIL]{$colorReset} {$relPath} {$sizeHuman}\n";
+                        continue;
+                    }
                     $stats['processed_dirs']++;
                     echo " {$colorGreen}[RESTORE_DIR]{$colorReset} _non-prod-files/" . basename($relPath) . " -> root {$sizeHuman}\n";
                 } else {
@@ -1860,8 +1920,11 @@ class MaxiterConfiguration
         if ($restoreMode && is_dir($targetDir)) {
             $it = new FilesystemIterator($targetDir, FilesystemIterator::SKIP_DOTS);
             $empty = true;
-            foreach ($it as $f) { $empty = false; break; }
-            if ($empty) { @rmdir($targetDir); }
+            foreach ($it as $f) {
+                if ($f->getFilename() !== '.htaccess') { $empty = false; break; }
+            }
+            unset($it, $f);
+            if ($empty) { @unlink($targetGuard); @rmdir($targetDir); }
         }
 
         echo PHP_EOL . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
@@ -1876,6 +1939,8 @@ class MaxiterConfiguration
                 echo " {$colorRed}DELETE MODE executed.{$colorReset}\n";
             } elseif ($moveMode) {
                 echo " {$colorGreen}MOVE MODE executed. Everything is in _non-prod-files/{$colorReset}\n";
+                echo "   Undo with: php maxiter deltoprod -r\n";
+                echo "   {$colorYellow}Do not upload _non-prod-files/ and create the production env.ini/.env manually.{$colorReset}\n";
             } elseif ($restoreMode) {
                 echo " {$colorGreen}RESTORE MODE executed. Files returned to root.{$colorReset}\n";
             }
@@ -3423,17 +3488,87 @@ class MaxiterConfiguration
         return $normalizedPath;
     }
 
+    // Core files distributed by "php maxiter update". Project files are never listed here.
+    private function manifestFiles()
+    {
+        $patterns = array(
+            'maxiter', 'bin/maxiter', 'index.php', 'bash.php', 'gui.html', '.htaccess',
+            'bootstrap/*.php', 'bootstrap/cli/*.php', 'bootstrap/server/*.php', 'bootstrap/server/*.js',
+            'app/models/*.php', 'app/middlewares/BearerAuthorizationMiddleware.php',
+            'src/extra-models/*.php', 'src/scripts/*.js', 'src/tables/logs.sql', 'src/tables/users.sql',
+        );
+
+        $files = array();
+        foreach ($patterns as $pattern) {
+            $matches = glob(MAXITER_PROJECT_ROOT . '/' . $pattern);
+            foreach (is_array($matches) ? $matches : array() as $match) {
+                $files[] = substr(str_replace('\\', '/', $match), strlen(str_replace('\\', '/', MAXITER_PROJECT_ROOT)) + 1);
+            }
+        }
+        sort($files);
+
+        return $files;
+    }
+
+    // Line endings are ignored, because git can convert them
+    private function contentHash($content, $algorithm = 'sha256')
+    {
+        return $algorithm . '-' . hash($algorithm, str_replace(array("\r\n", "\r"), "\n", $content));
+    }
+
+    private function matchesHash($content, $expected)
+    {
+        $expected = strtolower((string) $expected);
+        $algorithm = strpos($expected, 'sha1-') === 0 ? 'sha1' : 'sha256';
+
+        return $this->contentHash($content, $algorithm) === $expected;
+    }
+
+    private function readManifest($content)
+    {
+        $manifest = json_decode((string) $content, true);
+
+        return is_array($manifest) && isset($manifest['files']) && is_array($manifest['files']) ? $manifest['files'] : null;
+    }
+
+    // Maintainers must run it before publishing a release: php maxiter manifest
+    public function generateManifest()
+    {
+        $files = array();
+        foreach ($this->manifestFiles() as $file) {
+            $files[$file] = $this->contentHash(file_get_contents(MAXITER_PROJECT_ROOT . '/' . $file));
+        }
+
+        file_put_contents(MAXITER_PROJECT_ROOT . '/manifest.json', json_encode(array('files' => $files), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+        echo "manifest.json generated with " . count($files) . " files\n";
+    }
+
+    private function updateBaseUrl()
+    {
+        $env = maxiter_load_env_config();
+        $parts = array(
+            maxiter_get_env_value($env, 'app', 'UPDATE_USER', 'maxiter-php'),
+            maxiter_get_env_value($env, 'app', 'UPDATE_REPO', 'maxiter'),
+            maxiter_get_env_value($env, 'app', 'UPDATE_BRANCH', 'main'),
+        );
+
+        return 'https://raw.githubusercontent.com/' . implode('/', $parts) . '/';
+    }
+
+    private function backupBeforeUpdate($file, $backupDir)
+    {
+        $target = $backupDir . '/' . $file;
+        $this->createDirectory(dirname($target));
+
+        return copy(MAXITER_PROJECT_ROOT . '/' . $file, $target);
+    }
+
     public function selfUpdate()
     {
         echo "🔍 Checking for updates...\n";
 
-        $env = maxiter_load_env_config();
-        $user = maxiter_get_env_value($env, 'app', 'UPDATE_USER', 'maxiter-php');
-        $repo = maxiter_get_env_value($env, 'app', 'UPDATE_REPO', 'maxiter');
-        $branch = maxiter_get_env_value($env, 'app', 'UPDATE_BRANCH', 'main');
-
         $localVersionFile = MAXITER_PROJECT_ROOT . "/version.json";
-        $remoteVersionUrl = "https://raw.githubusercontent.com/$user/$repo/$branch/version.json";
+        $baseUrl = $this->updateBaseUrl();
 
         if (!file_exists($localVersionFile)) {
             echo "❌ Local version not found.\n";
@@ -3441,144 +3576,158 @@ class MaxiterConfiguration
         }
 
         $local = json_decode(file_get_contents($localVersionFile), true);
-        $remote = json_decode(file_get_contents($remoteVersionUrl), true);
+        $remote = json_decode((string) @file_get_contents($baseUrl . 'version.json'), true);
 
-        if (!$remote) {
+        if (!isset($remote['version']) || !isset($local['version'])) {
             echo "❌ Could not check remote version.\n";
             return;
         }
 
-        if ($remote['version'] == $local['version']) {
+        // An update never goes back to an older version
+        if (version_compare($remote['version'], $local['version'], '<=')) {
             echo "✔ Maxiter is already up to date (v{$local['version']}).\n";
             return;
         }
 
         echo "📥 New version found: {$remote['version']} (current {$local['version']})\n";
 
-        $zipUrl = "https://github.com/$user/$repo/archive/refs/heads/$branch.zip";
-        $zipFile = MAXITER_PROJECT_ROOT . "/maxiter_update.zip";
+        $remoteManifestContent = (string) @file_get_contents($baseUrl . 'manifest.json');
+        $this->applyUpdate($remoteManifestContent, function ($file) use ($baseUrl) {
+            return @file_get_contents($baseUrl . str_replace('%2F', '/', rawurlencode($file)));
+        }, $remote);
+    }
 
-        file_put_contents($zipFile, file_get_contents($zipUrl));
-
-        echo "📦 Downloaded update package.\n";
-
-        $extractPath = MAXITER_PROJECT_ROOT . "/update_temp";
-        mkdir($extractPath);
-
-        $zip = new ZipArchive();
-        if ($zip->open($zipFile) === TRUE) {
-            $zip->extractTo($extractPath);
-            $zip->close();
-        }
-
-        echo "📂 Extracted update.\n";
-
-        $manifest = json_decode(file_get_contents($extractPath . "/$repo-$branch/manifest.json"), true);
-        if (!$manifest || !isset($manifest["files"])) {
+    /*
+    Downloads and checks every file before changing anything. A file modified in the
+    project (different from the installed manifest) is preserved.
+    */
+    public function applyUpdate($remoteManifestContent, $download, $remoteVersion)
+    {
+        $remoteFiles = $this->readManifest($remoteManifestContent);
+        if ($remoteFiles === null) {
             echo "❌ Manifest not found.\n";
-            return;
+            return false;
         }
 
-        foreach ($manifest["files"] as $file => $hash) {
+        $localManifestFile = MAXITER_PROJECT_ROOT . '/manifest.json';
+        $installedFiles = file_exists($localManifestFile) ? $this->readManifest(file_get_contents($localManifestFile)) : null;
+        $installedFiles = $installedFiles === null ? array() : $installedFiles;
 
-            $localPath = MAXITER_PROJECT_ROOT . "/" . $file;
-            $remotePath = $extractPath . "/$repo-$branch/" . $file;
+        $updates = array();
+        $skipped = array();
 
-            if (!file_exists($remotePath)) continue;
-
-            if (!file_exists($localPath)) {
-                // instalar novo
-                copy($remotePath, $localPath);
-                echo "✨ Installed new file: $file\n";
-                continue;
+        foreach ($remoteFiles as $file => $hash) {
+            if (preg_match('#^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$#D', $file) !== 1 || strpos('/' . $file . '/', '/../') !== false) {
+                echo "❌ Invalid path in the manifest: $file. Nothing was changed.\n";
+                return false;
             }
 
-            // comparar hash para saber se foi modificado pelo usuário
-            $localHash = "sha1-" . sha1_file($localPath);
+            $localPath = MAXITER_PROJECT_ROOT . '/' . $file;
 
-            if ($localHash === $hash) {
-                // seguro atualizar
-                copy($remotePath, $localPath);
-                echo "✔ Updated: $file\n";
-            } else {
-                echo "⚠ Skipped (modified by user): $file\n";
+            if (file_exists($localPath)) {
+                $localContent = file_get_contents($localPath);
+                if ($this->matchesHash($localContent, $hash)) continue;
+
+                if (!isset($installedFiles[$file]) || !$this->matchesHash($localContent, $installedFiles[$file])) {
+                    $skipped[] = $file;
+                    continue;
+                }
             }
+
+            $content = $download($file);
+            if ($content === false || !$this->matchesHash($content, $hash)) {
+                echo "❌ $file could not be downloaded or does not match the manifest. Nothing was changed.\n";
+                return false;
+            }
+            $updates[$file] = $content;
         }
 
-        file_put_contents($localVersionFile, json_encode($remote, JSON_PRETTY_PRINT));
+        $backupDir = MAXITER_PROJECT_ROOT . '/src/temp/update-' . date('Ymd-His');
+        foreach ($updates as $file => $content) {
+            $localPath = MAXITER_PROJECT_ROOT . '/' . $file;
 
-        unlink($zipFile);
-        $this->removeDirectory($extractPath);
+            if (file_exists($localPath) && !$this->backupBeforeUpdate($file, $backupDir)) {
+                echo "❌ Could not back up $file. Update interrupted, see $backupDir\n";
+                return false;
+            }
 
-        echo "\n🎉 Maxiter updated to v{$remote['version']}!\n";
+            $this->createDirectory(dirname($localPath));
+            if (file_put_contents($localPath, $content) === false) {
+                echo "❌ Could not write $file. Update interrupted, see $backupDir\n";
+                return false;
+            }
+            echo "✔ Updated: $file\n";
+        }
+
+        foreach ($skipped as $file) {
+            echo "⚠ Skipped (modified by user): $file\n";
+        }
+
+        file_put_contents($localManifestFile, $remoteManifestContent);
+        file_put_contents(MAXITER_PROJECT_ROOT . '/version.json', json_encode($remoteVersion, JSON_PRETTY_PRINT) . "\n");
+
+        echo "\n🎉 Maxiter updated to v{$remoteVersion['version']}!\n";
+        if (is_dir($backupDir)) {
+            echo "Backup of the previous files: $backupDir\n";
+        }
+        if (count($skipped) > 0) {
+            echo "Compare the skipped files manually, they may be missing fixes.\n";
+        }
+
+        return true;
     }
 
     public function selfUpdateCLI($force = false)
     {
         echo "🔍 Checking for CLI update...\n";
 
-        $env = maxiter_load_env_config();
-        $user = maxiter_get_env_value($env, 'app', 'UPDATE_USER', 'maxiter-php');
-        $repo = maxiter_get_env_value($env, 'app', 'UPDATE_REPO', 'maxiter');
-        $branch = maxiter_get_env_value($env, 'app', 'UPDATE_BRANCH', 'main');
-
-        $manifestUrl = "https://raw.githubusercontent.com/$user/$repo/$branch/manifest.json";
-        $manifest = json_decode(@file_get_contents($manifestUrl), true);
-        if (!$manifest || !isset($manifest['files']) || !isset($manifest['files']['maxiter'])) {
-            echo "❌ Manifest missing CLI entry.\n";
+        $baseUrl = $this->updateBaseUrl();
+        $remoteFiles = $this->readManifest(@file_get_contents($baseUrl . 'manifest.json'));
+        if ($remoteFiles === null) {
+            echo "❌ Manifest not found.\n";
             return;
         }
 
-        $localCliPath = MAXITER_PROJECT_ROOT . "/maxiter";
-        $remoteCliUrl = "https://raw.githubusercontent.com/$user/$repo/$branch/maxiter";
-        $remoteCli = @file_get_contents($remoteCliUrl);
-        if ($remoteCli === false || $remoteCli === '') {
-            echo "❌ Remote CLI not found.\n";
-            return;
+        $localManifestFile = MAXITER_PROJECT_ROOT . '/manifest.json';
+        $installedFiles = file_exists($localManifestFile) ? (array) $this->readManifest(file_get_contents($localManifestFile)) : array();
+        $backupDir = MAXITER_PROJECT_ROOT . '/src/temp/cli-' . date('Ymd-His');
+
+        foreach (array('maxiter', 'bin/maxiter', 'bootstrap/cli/maxiter.php') as $file) {
+            if (!isset($remoteFiles[$file])) continue;
+
+            $localPath = MAXITER_PROJECT_ROOT . '/' . $file;
+            $localContent = file_exists($localPath) ? file_get_contents($localPath) : null;
+
+            if ($localContent !== null && $this->matchesHash($localContent, $remoteFiles[$file])) {
+                echo "✔ Already up to date: $file\n";
+                continue;
+            }
+
+            $modified = $localContent !== null && (!isset($installedFiles[$file]) || !$this->matchesHash($localContent, $installedFiles[$file]));
+            if ($modified && !$force) {
+                echo "⚠ Skipped (modified by user, use -f to replace): $file\n";
+                continue;
+            }
+
+            // -f replaces local changes, but never accepts a file different from the manifest
+            $content = @file_get_contents($baseUrl . $file);
+            if ($content === false || !$this->matchesHash($content, $remoteFiles[$file])) {
+                echo "❌ $file could not be downloaded or does not match the manifest.\n";
+                return;
+            }
+
+            if ($localContent !== null && !$this->backupBeforeUpdate($file, $backupDir)) {
+                echo "❌ Could not back up $file.\n";
+                return;
+            }
+
+            $this->createDirectory(dirname($localPath));
+            file_put_contents($localPath, $content);
+            $installedFiles[$file] = $remoteFiles[$file];
+            echo "✔ Updated: $file\n";
         }
 
-        $expected = strtolower($manifest['files']['maxiter']);
-
-        $localCliContent = file_exists($localCliPath) ? @file_get_contents($localCliPath) : '';
-        $localCliNormalized = $localCliContent !== '' ? str_replace(["\r\n", "\r"], "\n", $localCliContent) : '';
-        $remoteCliNormalized = str_replace(["\r\n", "\r"], "\n", $remoteCli);
-
-        $remoteHash = "sha1-" . sha1($remoteCliNormalized);
-        $localHash = file_exists($localCliPath) ? ("sha1-" . sha1($localCliNormalized)) : '';
-
-        if (!file_exists($localCliPath)) {
-            file_put_contents($localCliPath, $remoteCli);
-            echo "✨ Installed CLI.\n";
-            return;
-        }
-
-        if ($localHash === $remoteHash) {
-            echo "✔ CLI is already up to date.\n";
-            return;
-        }
-
-        if ($force) {
-            $backupDir = MAXITER_PROJECT_ROOT . "/src/temp";
-            $this->createDirectory($backupDir);
-            $date = date('Ymd-His');
-            $bak = $backupDir . "/maxiter-" . $date . ".bak";
-            @copy($localCliPath, $bak);
-            file_put_contents($localCliPath, $remoteCli);
-            echo "✔ CLI updated (forced). Backup saved at " . $bak . "\n";
-            return;
-        }
-
-        if ($localHash === $expected) {
-            $backupDir = MAXITER_PROJECT_ROOT . "/src/temp";
-            $this->createDirectory($backupDir);
-            $date = date('Ymd-His');
-            $bak = $backupDir . "/maxiter-" . $date . ".bak";
-            @copy($localCliPath, $bak);
-            file_put_contents($localCliPath, $remoteCli);
-            echo "✔ CLI updated. Backup saved at " . $bak . "\n";
-        } else {
-            echo "⚠ Skipped CLI (modified by user).\n";
-        }
+        file_put_contents($localManifestFile, json_encode(array('files' => $installedFiles), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
     public function pathCheck()
@@ -4638,8 +4787,14 @@ $config = new MaxiterConfiguration();
         }
     }
     if ($deltoprodPos !== null) {
-        if ($deltoprodFlag === null) $deltoprodFlag = 'delete';
-        $config->configProdEnvDel($deltoprodFlag);
+        // Without a flag nothing is changed: deleting must be explicit
+        $deltoprodPreview = ($deltoprodFlag === null);
+        $config->configProdEnvDel($deltoprodPreview ? 'check' : $deltoprodFlag);
+        if ($deltoprodPreview) {
+            echo "\nNothing was changed. Choose what to do:\n";
+            echo "  php maxiter deltoprod -f   Move to _non-prod-files (undo with -r)\n";
+            echo "  php maxiter deltoprod -d   Delete permanently\n";
+        }
         exit;
     }
     unset($deltoprodFlag, $deltoprodPos);
@@ -4808,6 +4963,8 @@ if ($argv[1] === 'new' && $argv[2] === 'controller') {
     } else {
         $config->selfUpdate();
     }
+} else if ($argv[1] === 'manifest') {
+    $config->generateManifest();
 } else if ($argv[1] === 'pathcheck') {
     if (!isset($argv[1]) || empty($argv[1])) {
         echo "Error: php maxiter pathcheck";

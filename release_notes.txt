@@ -1,3 +1,35 @@
+1.9.0
+- Security:
+  - API middlewares now run before the controller file is loaded (the action was executed even when answering 401);
+  - BearerAuthorizationMiddleware denies everyone when BEARER_TOKEN is missing or is the example value;
+  - Page routing accepts only valid page names (path traversal) and answers a real 404 instead of a redirect loop. Create pages/error/error.php to customize it;
+  - ResponseModel sends application/json and API parameters are no longer decoded twice (XSS);
+  - bash.php answers only the local machine and the GUI itself, with validated arguments;
+  - Passwords use password_hash. TreatModel::verifyPassword() and needsRehash() upgrade old md5 passwords in the login;
+  - AuthModel::login() and logout(), safe session cookies and new session id after the login;
+  - SecureRequestModel checks Origin before any other header. New SecureRequestModel::run() used by the generated controllers;
+  - .htaccess and the dev server block internal files (.git, sessions, SQL, dumps, bootstrap, env files);
+  - APP_HOST defines the valid domains. Database and route errors are hidden outside development;
+  - TreatModel::file() checks upload errors, size and content, and uses random names;
+- APIs: CORS configured by env with working preflight, API_SESSION (on, auto, off), 405 for wrong methods, HEAD support, errors as JSON;
+- DatabaseModel: one reused connection per database, each object keeps its own database, typed params, sqlite and sqlsrv, tryConnection();
+- Performance: OPcache in Docker, browser cache and compression in .htaccess;
+- CLI:
+  - Fixed: deltoprod -f deleted the _non-prod-files backup, so nothing could be restored;
+  - deltoprod without flags is now only a preview, use -d to delete;
+  - update checks every file before changing anything, keeps files modified by the user and creates a backup;
+  - New manifest command to publish releases;
+  - new template no longer erases the views when the template does not exist;
+  - new view includes only the partials that exist in the project, and no longer erases the CSS and JS of an existing page;
+- Fixed: fatal error in PHP 8 using only .env with keys outside a section;
+- Fixed: example tables and models now match (users.sql, logs.sql);
+- Attention when updating old projects:
+  - Responses are application/json: with jQuery remove JSON.parse() from the success callbacks, the data already arrives as an object;
+  - TreatModel::hash($password) without method now uses password_hash. Compare with TreatModel::verifyPassword() or inform 'md5' explicitly. The password column needs VARCHAR(255);
+  - AJAX from other domains to classic controllers needs CORS_ALLOWED_ORIGINS;
+  - Deploy scripts need php maxiter deltoprod -d;
+  - API route parameters are no longer escaped with htmlspecialchars;
+
 1.8.1
 - Maxiter Dev Server (React/Vite-style): built-in PHP live reload server via `php maxiter serve [port] [host]`;
   - Same-tab auto-reload in browser (no new tabs, no manual F5 needed);

@@ -1,0 +1,27 @@
+.git
+.gitignore
+.dockerignore
+.phpunit.result.cache
+
+# Secrets are mounted when running the container, never saved in the image
+env.ini
+.env
+.env.*
+
+# Development only
+bash.php
+gui.html
+tests
+phpunit.xml
+Dockerfile
+docker-compose.yml
+README.md
+release_notes.txt
+maxiter-specialist-prompt.md
+_non-prod-files
+src/template
+src/mirror
+src/sessions
+src/temp
+src/codeversion
+src/versioning_backup
